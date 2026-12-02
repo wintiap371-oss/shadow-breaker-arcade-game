@@ -4,46 +4,96 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SHADOW BREAKER — neon arcade survival</title>
-<link rel="icon" href="data:,">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: #070213; }
-  body {
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-family: "Segoe UI", Arial, sans-serif; color: #bff6ff;
-    padding: 12px;
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #05020f;
+    color: #e2e8f0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   }
-  #wrap { width: min(1280px, 100%); }
+  body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 16px;
+  }
+  .frame { position: relative; width: 1280px; max-width: 96vw; }
   canvas {
-    display: block; width: 100%; height: auto; aspect-ratio: 16 / 9;
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #0b0620;
+    border: 2px solid rgba(168, 85, 247, 0.65);
     border-radius: 10px;
-    box-shadow: 0 0 42px rgba(191, 0, 255, 0.45), 0 0 12px rgba(0, 229, 255, 0.35);
-    background: #0d0221;
+    box-shadow: 0 0 42px rgba(139, 92, 246, 0.35), 0 0 120px rgba(34, 211, 238, 0.12);
     cursor: crosshair;
   }
-  #bar {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-top: 10px; font-size: 14px; color: #8be9ff;
+  .btn {
+    position: absolute;
+    bottom: 14px;
+    padding: 8px 16px;
+    font: 700 14px system-ui, sans-serif;
+    letter-spacing: 0.04em;
+    color: #cffafe;
+    background: rgba(8, 47, 73, 0.85);
+    border: 1.5px solid #22d3ee;
+    border-radius: 8px;
+    cursor: pointer;
   }
-  #bar kbd {
-    background: #1e0645; border: 1px solid #00e5ff; border-radius: 4px;
-    padding: 1px 6px; font-family: inherit; color: #eafcff;
+  .btn:hover { background: rgba(14, 116, 144, 0.9); }
+  #pauseBtn { right: 150px; }
+  #restartBtn { right: 14px; }
+  .footer {
+    width: 1280px;
+    max-width: 96vw;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    color: #94a3b8;
+    padding: 2px 4px;
   }
-  #mute-btn {
-    background: #1e0645; color: #bff6ff; border: 1px solid #00e5ff;
-    border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer;
+  .footer kbd {
+    font: 700 12px system-ui, sans-serif;
+    color: #cffafe;
+    background: #1e293b;
+    border: 1px solid #475569;
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 2px 6px;
+    margin: 0 1px;
   }
-  #mute-btn:hover { background: #2a0a5e; }
+  #soundBtn {
+    font: 700 13px system-ui, sans-serif;
+    color: #cffafe;
+    background: rgba(8, 47, 73, 0.85);
+    border: 1.5px solid #22d3ee;
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  #soundBtn:hover { background: rgba(14, 116, 144, 0.9); }
 </style>
 </head>
 <body>
-  <div id="wrap">
-    <canvas id="game" width="1280" height="720"></canvas>
-    <div id="bar">
-      <span><kbd>WASD</kbd>/<kbd>←↑↓→</kbd> move &nbsp;·&nbsp; mouse aim, hold click to fire &nbsp;·&nbsp; <kbd>Space</kbd> auto-aim &nbsp;·&nbsp; <kbd>P</kbd> pause &nbsp;·&nbsp; <kbd>R</kbd> restart</span>
-      <button id="mute-btn" type="button">Sound: ON</button>
-    </div>
+  <div class="frame">
+    <canvas id="game" width="1280" height="800"></canvas>
+    <button id="pauseBtn" class="btn" type="button">❚❚&nbsp; PAUSE</button>
+    <button id="restartBtn" class="btn" type="button">↻&nbsp; RESTART</button>
   </div>
-  <script type="module" src="src/main.js"></script>
+  <div class="footer">
+    <span><kbd>WASD</kbd> <kbd>←↑↓→</kbd> move &nbsp;·&nbsp; mouse aim, hold click to fire &nbsp;·&nbsp; <kbd>Space</kbd> auto-aim &nbsp;·&nbsp; <kbd>E</kbd> NOVA bomb &nbsp;·&nbsp; <kbd>P</kbd> pause &nbsp;·&nbsp; <kbd>R</kbd> restart</span>
+    <button id="soundBtn" type="button">Sound: ON</button>
+  </div>
+  <script type="module">
+    import { boot } from './src/main.js';
+    boot();
+  </script>
 </body>
 </html>

@@ -1,88 +1,86 @@
-// waves.js — wave flow, difficulty ramp, score and energy rules.
-// Wave N spawns more and faster enemies; every 5th wave is a boss wave.
-import { W } from './render.js';
-import { spawnEnemy } from './enemies.js';
+// SHADOW BREAKER — waves: the spawn budget, the mix of enemy kinds per
+// wave, the clear bonus, and the boss every 5th wave. Difficulty rises in
+// a readable way: more shadows, faster shadows, new kinds, then a boss.
+import { VIEW, WAVES } from './config.js';
+import { chance, pick, range } from './rng.js';
 import { makeBoss } from './boss.js';
+import { makeEnemy } from './enemies.js';
 import { sfx } from './audio.js';
 
-export function startWave(s) {
-  s.waveState = 'fighting';
-  s.spawnQueue = [];
-  s.spawnTimer = 0;
-  if (s.wave % 5 === 0) {
-    s.banner = `WAVE ${s.wave} — BOSS`;
-    s.bannerSub = 'The SHADOW LORD approaches…';
-    s.bannerT = 2.2;
-    s.boss = makeBoss(s);
+export function makeWaveState() {
+  return { queue: [], spawnTimer: 0, breather: 0, announced: false };
+}
+
+function kindForWave(rng, wave) {
+  const pool = ['mite', 'mite', 'weaver', 'weaver'];
+  if (wave >= 2) pool.push('chaser', 'shooter');
+  if (wave >= 3) pool.push('tank', 'chaser');
+  if (wave >= 4) pool.push('shooter', 'weaver');
+  return pick(rng, pool);
+}
+
+export function startWave(game, wave) {
+  game.wave = wave;
+  const ws = game.waveState;
+  ws.queue = [];
+  ws.spawnTimer = 0.6;
+  ws.breather = 0;
+  ws.announced = false;
+  if (wave % WAVES.bossEvery === 0) {
+    game.boss = makeBoss(wave, game.rng);
+    game.banner = { text: `WAVE ${wave} — BOSS`, sub: 'The SHADOW LORD approaches…', t: 2.6 };
     sfx.bossWarn();
-    // A few minions with the boss.
-    for (let i = 0; i < 3; i++) s.spawnQueue.push('weaver');
-  } else {
-    s.banner = `WAVE ${s.wave}`;
-    s.bannerSub = waveFlavor(s.wave);
-    s.bannerT = 2.2;
-    const count = 6 + s.wave * 2;
-    for (let i = 0; i < count; i++) s.spawnQueue.push(pickType(s.wave));
+    return;
   }
+  const budget = WAVES.baseBudget + WAVES.budgetPerWave * wave;
+  for (let i = 0; i < budget; i += 1) ws.queue.push(kindForWave(game.rng, wave));
+  game.banner = {
+    text: `WAVE ${wave}`,
+    sub: pick(game.rng, [
+      'Shooters take aim — keep moving!',
+      'The swarm thickens — watch the gaps!',
+      'Chasers hunt in packs — stay sharp!',
+      'Tanks incoming — focus fire!',
+    ]),
+    t: 2.2,
+  };
 }
 
-function waveFlavor(wave) {
-  if (wave === 1) return 'Destroy the shadow swarm!';
-  if (wave === 2) return 'They weave and dive…';
-  if (wave === 3) return 'Shooters take aim — keep moving!';
-  if (wave === 4) return 'Rushers incoming — fast and sharp!';
-  return 'The swarm grows stronger…';
-}
-
-function pickType(wave) {
-  const r = Math.random();
-  if (wave === 1) return r < 0.6 ? 'weaver' : 'chaser';
-  if (wave === 2) return r < 0.45 ? 'weaver' : r < 0.8 ? 'chaser' : 'shooter';
-  if (wave === 3) return r < 0.35 ? 'weaver' : r < 0.6 ? 'chaser' : r < 0.85 ? 'shooter' : 'rusher';
-  if (r < 0.3) return 'weaver';
-  if (r < 0.55) return 'chaser';
-  if (r < 0.8) return 'shooter';
-  return 'rusher';
-}
-
-export function updateWaves(s, dt) {
-  if (s.bannerT > 0) s.bannerT -= dt;
-  if (s.waveState === 'fighting') {
-    if (s.spawnQueue.length > 0) {
-      s.spawnTimer -= dt;
-      if (s.spawnTimer <= 0) {
-        s.spawnTimer = Math.max(0.25, 0.9 - s.wave * 0.04);
-        spawnEnemy(s, s.spawnQueue.shift());
-      }
-    } else if (s.enemies.length === 0 && !s.boss) {
-      // Wave cleared.
-      const bonus = 500 * s.wave;
-      s.score += bonus;
-      s.waveState = 'cleared';
-      s.clearTimer = 2.4;
-      s.banner = `WAVE ${s.wave} CLEAR!`;
-      s.bannerSub = `Bonus +${bonus}`;
-      s.bannerT = 2.4;
-      sfx.waveClear();
+export function stepWaves(game, dt) {
+  const ws = game.waveState;
+  if (ws.breather > 0) {
+    ws.breather -= dt;
+    if (ws.breather <= 0) startWave(game, game.wave + 1);
+    return;
+  }
+  if (ws.queue.length > 0) {
+    ws.spawnTimer -= dt;
+    const cap = Math.min(WAVES.maxConcurrent, 10 + 2 * game.wave);
+    if (ws.spawnTimer <= 0 && game.enemies.length < cap) {
+      ws.spawnTimer = WAVES.spawnInterval * range(game.rng, 0.75, 1.25);
+      const kind = ws.queue.shift();
+      const x = range(game.rng, 50, VIEW.width - 50);
+      game.enemies.push(makeEnemy(kind, x, range(game.rng, -70, -30), game.rng, game.wave));
     }
-  } else if (s.waveState === 'cleared') {
-    s.clearTimer -= dt;
-    if (s.clearTimer <= 0) {
-      s.wave++;
-      startWave(s);
-    }
+    return;
+  }
+  // Wave is clear when the queue is empty and nothing hostile is left.
+  const bossWave = game.wave % WAVES.bossEvery === 0;
+  const hostileLeft = game.enemies.length > 0 || (bossWave && game.boss);
+  if (!hostileLeft && !ws.announced) {
+    ws.announced = true;
+    const bonus = WAVES.clearBonusPerWave * game.wave;
+    game.score += bonus;
+    game.banner = { text: `WAVE ${game.wave} CLEAR`, sub: `Bonus +${bonus} — next wave incoming`, t: 2.0 };
+    sfx.waveClear();
+    ws.breather = WAVES.breatherSeconds;
+  }
+  // A boss wave with no boss left also spawns a few stragglers to mop up.
+  if (bossWave && !game.boss && game.enemies.length === 0 && ws.queue.length === 0 && !ws.announced) {
+    for (let i = 0; i < 3; i += 1) ws.queue.push('mite');
   }
 }
 
-export function addEnergy(s, amount) {
-  if (s.overdrive > 0) return;
-  s.energy = Math.min(100, s.energy + amount);
-  if (s.energy >= 100) {
-    s.overdrive = 10;
-    s.energy = 0;
-    s.banner = 'OVERDRIVE!';
-    s.bannerSub = 'Double fire for 10 seconds';
-    s.bannerT = 1.6;
-    sfx.overdrive();
-  }
+export function dropChanceBonus(game) {
+  return chance(game.rng, 0.12);
 }
